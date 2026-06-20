@@ -1,0 +1,22 @@
+// VS Code tasks configurations for this workspace.
+// This task compiles the TypeScript source code under development into the 'out/' directory
+// by invoking the standard tsc compiler in watch mode ('npm run watch').
+// This only executes standard local TypeScript compilation and is entirely safe to run.
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "type": "npm",
+      "script": "watch", // Executes local TypeScript watch script (tsc -watch -p ./)
+      "problemMatcher": "$tsc-watch",
+      "isBackground": true,
+      "presentation": {
+        "reveal": "never"
+      },
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      }
+    }
+  ]
+}

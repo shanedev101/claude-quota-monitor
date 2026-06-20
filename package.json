@@ -1,0 +1,92 @@
+{
+  "name": "claude-quota-monitor",
+  "displayName": "Claude Quota Monitor",
+  "description": "Display Claude Code usage directly on the VSCode Status Bar",
+  "version": "1.0.0",
+  "publisher": "claude-quota-monitor",
+  "author": "shanedev101",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/shanedev101/claude-quota-monitor.git"
+  },
+  "engines": {
+    "vscode": "^1.85.0",
+    "node": ">=22.0.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "keywords": [
+    "claude",
+    "anthropic",
+    "usage",
+    "status bar",
+    "monitoring"
+  ],
+  "icon": "images/icon.png",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "claudeQuotaMonitor.refresh",
+        "title": "Claude Quota Monitor: Refresh"
+      },
+      {
+        "command": "claudeQuotaMonitor.showDetails",
+        "title": "Claude Quota Monitor: Show Details"
+      },
+      {
+        "command": "claudeQuotaMonitor.showOutputChannel",
+        "title": "Claude Quota Monitor: Open API Logs"
+      }
+    ],
+    "configuration": {
+      "title": "Claude Quota Monitor",
+      "properties": {
+        "claudeQuotaMonitor.refreshInterval": {
+          "type": "number",
+          "default": 60,
+          "minimum": 10,
+          "maximum": 3600,
+          "description": "Auto-refresh interval in seconds"
+        },
+        "claudeQuotaMonitor.showIcon": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show the 🤖 icon in the status bar"
+        },
+        "claudeQuotaMonitor.showColor": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show usage percentage colors in the status bar (Green < 50%, Orange < 85%, Red >= 85%)"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "lint": "eslint src --ext .ts",
+    "format": "prettier --write \"src/**/*.ts\" \"*.json\" \"*.md\"",
+    "package": "mkdir -p build && vsce package -o build/",
+    "install-ext": "bash -c 'code --install-extension build/$(ls -t build/ | grep .vsix | head -n1) --force'",
+    "deploy": "npm run package && npm run install-ext"
+  },
+  "devDependencies": {
+    "@types/node": "^20.11.0",
+    "@types/vscode": "^1.85.0",
+    "@typescript-eslint/eslint-plugin": "^7.10.0",
+    "@typescript-eslint/parser": "^7.10.0",
+    "eslint": "^8.57.0",
+    "eslint-config-prettier": "^9.1.0",
+    "prettier": "^3.2.5",
+    "typescript": "^5.3.0",
+    "vsce": "^2.15.0",
+    "@vscode/vsce": "^2.15.0"
+  }
+}

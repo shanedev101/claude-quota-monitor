@@ -1,0 +1,17 @@
+// VS Code launch configurations for developing and debugging this extension.
+// This is a standard and safe extensionHost configuration. It only starts a new VS Code Extension Development Host instance
+// containing the compiled extension under development (pointing to out/**/*.js).
+// No external code, command-line arguments, or arbitrary scripts are executed.
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Run Extension",
+      "type": "extensionHost",
+      "request": "launch",
+      "args": ["--extensionDevelopmentPath=${workspaceFolder}"],
+      "outFiles": ["${workspaceFolder}/out/**/*.js"],
+      "preLaunchTask": "${defaultBuildTask}" // Triggers the standard npm watch compiler task from tasks.json
+    }
+  ]
+}
