@@ -31,6 +31,7 @@ export class ClaudeApiClient {
   private rateLimitedUntil: number = 0;
   private preferCurl: boolean = false;
   private cachedUsage: ClaudeApiUsageResponse | null = null;
+  private lastFetchOk: boolean = true;
   private readonly outputChannel: vscode.OutputChannel;
 
   constructor() {
@@ -51,6 +52,11 @@ export class ClaudeApiClient {
 
   public showLogs(): void {
     this.outputChannel.show();
+  }
+
+  /** Whether the most recent usage API call succeeded (200). False on 429/other errors. */
+  public isLastFetchOk(): boolean {
+    return this.lastFetchOk;
   }
 
   private async loadCredentials(): Promise<ClaudeCredentials | null> {
@@ -297,6 +303,7 @@ export class ClaudeApiClient {
     if (Date.now() < this.rateLimitedUntil) {
       const waitSec = Math.round((this.rateLimitedUntil - Date.now()) / 1000);
       this.log(`skip: rate-limit cooldown has ${waitSec}s remaining (using cached data)`);
+      this.lastFetchOk = false;
       return this.cachedUsage;
     }
 
@@ -309,8 +316,9 @@ export class ClaudeApiClient {
       let response = await this.callUsageApi(credentials.claudeAiOauth.accessToken);
 
       if (response.status === 429) {
-        this.rateLimitedUntil = Date.now() + 60 * 1000;
-        this.log('429: Rate limited by Anthropic API, initiating 60s cooldown');
+        this.rateLimitedUntil = Date.now() + 3 * 60 * 1000;
+        this.log('429: Rate limited by Anthropic API, initiating 3m cooldown');
+        this.lastFetchOk = false;
         return this.cachedUsage;
       }
 
@@ -321,6 +329,7 @@ export class ClaudeApiClient {
           response = await this.callUsageApi(refreshed.claudeAiOauth.accessToken);
         } catch (e) {
           this.log(`401 retry: OAuth refresh failed: ${(e as Error).message}`);
+          this.lastFetchOk = false;
           return this.cachedUsage;
         }
       }
@@ -329,17 +338,20 @@ export class ClaudeApiClient {
         this.log(
           `usage: non-200 status (${response.status}); response: ${response.body.slice(0, 200)}`
         );
+        this.lastFetchOk = false;
         return this.cachedUsage;
       }
 
       const data = JSON.parse(response.body) as ClaudeApiUsageResponse;
       this.cachedUsage = data;
+      this.lastFetchOk = true;
       this.log(
         `usage: success! 5h=${data.five_hour?.utilization ?? 'n/a'}%, 7d=${data.seven_day?.utilization ?? 'n/a'}%`
       );
       return data;
     } catch (e) {
       this.log(`usage: error fetching limits: ${(e as Error).message}`);
+      this.lastFetchOk = false;
       return this.cachedUsage;
     }
   }

@@ -1,5 +1,5 @@
 /**
- * Claude Quota Monitor — VSCode Extension
+ * Claude Quota Monitor - VSCode Extension
  *
  * Author: shanedev101
  *
@@ -17,12 +17,15 @@ import { getConfig } from './utils/config.js';
 import {
   createStatusBarItem,
   updateStatusBar,
+  updateCountdown,
   showLoading,
   showError,
   disposeStatusBar,
 } from './ui/statusBar.js';
 
 let refreshTimer: NodeJS.Timeout | undefined;
+let countdownTimer: NodeJS.Timeout | undefined;
+let nextRefreshAt = 0;
 let isRefreshing = false;
 
 /**
@@ -55,6 +58,7 @@ async function refreshUsage(): Promise<void> {
 function startAutoRefresh(): void {
   stopAutoRefresh();
   scheduleNextRefresh();
+  startCountdownTimer();
 }
 
 /**
@@ -76,6 +80,8 @@ function scheduleNextRefresh(): void {
     `[Claude Quota Monitor] Next refresh scheduled in ${(intervalMs / 1000).toFixed(1)}s (jitter: ${(jitterPercent * 100).toFixed(1)}%)`
   );
 
+  nextRefreshAt = Date.now() + intervalMs;
+
   refreshTimer = setTimeout(async () => {
     await refreshUsage();
     scheduleNextRefresh();
@@ -90,6 +96,30 @@ function stopAutoRefresh(): void {
     clearTimeout(refreshTimer);
     refreshTimer = undefined;
   }
+  stopCountdownTimer();
+}
+
+/**
+ * Tick the status bar countdown every second based on `nextRefreshAt`,
+ * independent of the actual refresh timer so it stays smooth even if a
+ * refresh takes a moment to complete.
+ */
+function startCountdownTimer(): void {
+  stopCountdownTimer();
+  countdownTimer = setInterval(() => {
+    const remainingSec = Math.max(0, Math.round((nextRefreshAt - Date.now()) / 1000));
+    updateCountdown(remainingSec);
+  }, 1000);
+}
+
+/**
+ * Stop the countdown tick.
+ */
+function stopCountdownTimer(): void {
+  if (countdownTimer) {
+    clearInterval(countdownTimer);
+    countdownTimer = undefined;
+  }
 }
 
 /**
@@ -102,7 +132,7 @@ async function showDetails(): Promise<void> {
     let message: string;
     const sPct = usage.sessionPercent !== null ? `${usage.sessionPercent}%` : '?%';
     const wPct = usage.weeklyPercent !== null ? `${usage.weeklyPercent}%` : '?%';
-    message = `Claude Usage — Session (5hr): ${sPct} | Weekly (7 day): ${wPct}`;
+    message = `Claude Usage - Session (5hr): ${sPct} | Weekly (7 day): ${wPct}`;
 
     // Add model breakdown
     if (usage.sessionModels.length > 0) {

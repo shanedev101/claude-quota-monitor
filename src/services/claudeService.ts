@@ -1,5 +1,5 @@
 /**
- * Claude Service — Main data retrieval and aggregation layer.
+ * Claude Service - Main data retrieval and aggregation layer.
  *
  * Author: shanedev101
  *
@@ -122,6 +122,7 @@ export async function fetchUsage(): Promise<UsageInfo> {
   // Try to fetch from the official OAuth usage API
   const nowMs = Date.now();
   const apiLimits = await apiClient.fetchUsageLimits();
+  const apiOk = apiClient.isLastFetchOk();
 
   let sessionPercent: number | null = null;
   let weeklyPercent: number | null = null;
@@ -162,5 +163,6 @@ export async function fetchUsage(): Promise<UsageInfo> {
     activeModel,
     sessionResetMs,
     weeklyResetMs,
+    apiOk,
   };
 }

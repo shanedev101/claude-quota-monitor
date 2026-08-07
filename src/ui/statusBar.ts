@@ -14,6 +14,12 @@ import { buildTooltip } from './tooltip.js';
 
 let statusBarItem: vscode.StatusBarItem | null = null;
 
+// Cached state so the 1s countdown tick can re-render the bar without
+// waiting for (or triggering) a new usage fetch.
+let lastUsage: UsageInfo | null = null;
+let lastConfig: QuotaMonitorConfig | null = null;
+let countdownSec: number | null = null;
+
 /**
  * Create the status bar item. Call once during activation.
  */
@@ -24,6 +30,14 @@ export function createStatusBarItem(): vscode.StatusBarItem[] {
   statusBarItem.show();
 
   return [statusBarItem];
+}
+
+/** Format seconds remaining until the next auto-refresh as mm:ss. */
+function formatCountdown(seconds: number): string {
+  const clamped = Math.max(0, seconds);
+  const m = Math.floor(clamped / 60);
+  const s = clamped % 60;
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
 /**
@@ -49,11 +63,35 @@ function getStatusIcon(percent: number | null, showColor: boolean): string {
  * Update the status bar item with new usage data.
  */
 export function updateStatusBar(usage: UsageInfo, config: QuotaMonitorConfig): void {
-  if (!statusBarItem) {
+  lastUsage = usage;
+  lastConfig = config;
+  render();
+}
+
+/**
+ * Update the countdown to the next auto-refresh (in seconds) and re-render.
+ * Called every second so the timer ticks without re-fetching usage data.
+ */
+export function updateCountdown(seconds: number): void {
+  countdownSec = seconds;
+  render();
+}
+
+/**
+ * Re-render the status bar text from the last known usage/config/countdown state.
+ */
+function render(): void {
+  if (!statusBarItem || !lastUsage || !lastConfig) {
     return;
   }
+  const usage = lastUsage;
+  const config = lastConfig;
 
-  const icon = config.showIcon ? '🤖 ' : '';
+  // Icon before the model name reflects API call health: the robot icon on
+  // success (200), a yellow dot when the last call failed (429/other error).
+  const icon = config.showIcon ? `${usage.apiOk ? '🤖' : '🟡'} ` : '';
+  const countdown =
+    config.showCountdown && countdownSec !== null ? `${formatCountdown(countdownSec)} ` : '';
   const modelName = usage.activeModel || 'Claude';
 
   const sPct = usage.sessionPercent !== null ? `${usage.sessionPercent}%` : '?%';
@@ -62,25 +100,14 @@ export function updateStatusBar(usage: UsageInfo, config: QuotaMonitorConfig): v
   const sIcon = getStatusIcon(usage.sessionPercent, config.showColor);
   const wIcon = getStatusIcon(usage.weeklyPercent, config.showColor);
 
-  // Format: 🤖 Sonnet - 🟢 Session: 30% | 🟠 Weekly: 80%
+  // Format: 🤖 00:45 Sonnet - 🟢 Session: 30% | 🟠 Weekly: 80%
   const sPart = sIcon ? `${sIcon} Session: ${sPct}` : `Session: ${sPct}`;
   const wPart = wIcon ? `${wIcon} Weekly: ${wPct}` : `Weekly: ${wPct}`;
 
-  statusBarItem.text = `${icon}${modelName} - ${sPart} | ${wPart}`;
+  statusBarItem.text = `${icon}${countdown}${modelName} - ${sPart} | ${wPart}`;
   statusBarItem.tooltip = buildTooltip(usage, config);
 
-  // Background color for critical session usage
-  if (usage.sessionPercent !== null) {
-    if (usage.sessionPercent >= 95) {
-      statusBarItem.backgroundColor = new vscode.ThemeColor('statusBarItem.errorBackground');
-    } else if (usage.sessionPercent >= 80) {
-      statusBarItem.backgroundColor = new vscode.ThemeColor('statusBarItem.warningBackground');
-    } else {
-      statusBarItem.backgroundColor = undefined;
-    }
-  } else {
-    statusBarItem.backgroundColor = undefined;
-  }
+  statusBarItem.backgroundColor = undefined;
 }
 
 /**
@@ -117,4 +144,7 @@ export function disposeStatusBar(): void {
     statusBarItem.dispose();
     statusBarItem = null;
   }
+  lastUsage = null;
+  lastConfig = null;
+  countdownSec = null;
 }

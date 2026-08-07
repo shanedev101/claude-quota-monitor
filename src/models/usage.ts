@@ -35,6 +35,8 @@ export interface UsageInfo {
   sessionResetMs?: number;
   /** Estimated time remaining in ms until oldest weekly entry ages out. */
   weeklyResetMs?: number;
+  /** Whether the last call to the Anthropic usage API returned 200. False on 429/other errors. */
+  apiOk: boolean;
 }
 
 /** A single parsed message from a Claude JSONL session log. */

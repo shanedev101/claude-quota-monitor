@@ -108,7 +108,7 @@ export class UsageTreeProvider implements vscode.TreeDataProvider<UsageTreeItem>
       }
     }
 
-    const sessionLabel = `Session (5hr) — ${sPctStr}`;
+    const sessionLabel = `Session (5hr) - ${sPctStr}`;
     items.push(
       new UsageTreeItem(
         sessionLabel,
@@ -127,7 +127,7 @@ export class UsageTreeProvider implements vscode.TreeDataProvider<UsageTreeItem>
     weeklyChildren.push(new UsageTreeItem(`${wBar} ${wPctStr}`, 'stat'));
     weeklyChildren.push(new UsageTreeItem(`Tokens: ${formatTokens(usage.weeklyTokens)}`, 'stat'));
 
-    const weeklyLabel = `Weekly — ${wPctStr}`;
+    const weeklyLabel = `Weekly - ${wPctStr}`;
     items.push(
       new UsageTreeItem(
         weeklyLabel,

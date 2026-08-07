@@ -13,6 +13,7 @@ export interface QuotaMonitorConfig {
   refreshInterval: number;
   showIcon: boolean;
   showColor: boolean;
+  showCountdown: boolean;
 }
 
 /** Read all Claude Quota Monitor configuration from VSCode settings. */
@@ -22,5 +23,6 @@ export function getConfig(): QuotaMonitorConfig {
     refreshInterval: config.get<number>('refreshInterval', 60),
     showIcon: config.get<boolean>('showIcon', true),
     showColor: config.get<boolean>('showColor', true),
+    showCountdown: config.get<boolean>('showCountdown', true),
   };
 }

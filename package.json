@@ -57,12 +57,17 @@
         "claudeQuotaMonitor.showIcon": {
           "type": "boolean",
           "default": true,
-          "description": "Show the 🤖 icon in the status bar"
+          "description": "Show the status icon in the status bar (🤖 when the last API call succeeded, 🟡 when it failed)"
         },
         "claudeQuotaMonitor.showColor": {
           "type": "boolean",
           "default": true,
           "description": "Show usage percentage colors in the status bar (Green < 50%, Orange < 85%, Red >= 85%)"
+        },
+        "claudeQuotaMonitor.showCountdown": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show a countdown timer (mm:ss) until the next auto-refresh in the status bar"
         }
       }
     }

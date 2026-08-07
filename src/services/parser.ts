@@ -90,7 +90,7 @@ export async function parseSessionLog(
         }
       }
 
-      // Deduplicate by message ID — only count the entry with the most tokens
+      // Deduplicate by message ID - only count the entry with the most tokens
       // (the final complete message, not intermediate streaming chunks)
       const msgId = message.id;
       if (msgId && seenMessages.has(msgId)) {
