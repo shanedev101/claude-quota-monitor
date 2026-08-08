@@ -92,8 +92,8 @@
     "watch": "tsc -watch -p ./",
     "lint": "eslint src --ext .ts",
     "format": "prettier --write \"src/**/*.ts\" \"*.json\" \"*.md\"",
-    "package": "mkdir -p build && vsce package -o build/",
-    "install-ext": "bash -c 'code --install-extension build/$(ls -t build/ | grep .vsix | head -n1) --force'",
+    "package": "vsce package -o build/",
+    "install-ext": "bash -c \"code --install-extension build/$(ls -t build/ | grep .vsix | head -n1) --force\"",
     "deploy": "npm run package && npm run install-ext"
   },
   "devDependencies": {

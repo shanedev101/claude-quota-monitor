@@ -190,6 +190,7 @@ function New-StatusIcon($SessionPct, $WeeklyPct) {
   $bitmap = New-Object System.Drawing.Bitmap 32, 32
   $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
   $graphics.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
+  $graphics.TextRenderingHint = [System.Drawing.Text.TextRenderingHint]::AntiAliasGridFit
   $graphics.Clear([System.Drawing.Color]::Transparent)
 
   $sColor = Get-StatusColor $SessionPct
@@ -197,21 +198,30 @@ function New-StatusIcon($SessionPct, $WeeklyPct) {
 
   $sBrush = New-Object System.Drawing.SolidBrush $sColor
   $wBrush = New-Object System.Drawing.SolidBrush $wColor
-  $borderPen = New-Object System.Drawing.Pen ([System.Drawing.Color]::FromArgb(255, 255, 255, 255)), 1.5
+  $font = New-Object System.Drawing.Font("Segoe UI", [float]9, [System.Drawing.FontStyle]::Bold)
+  $format = New-Object System.Drawing.StringFormat
+  $format.Alignment = [System.Drawing.StringAlignment]::Center
+  $format.LineAlignment = [System.Drawing.StringAlignment]::Center
 
-  # Left circle = 5h session, right circle = 7d weekly - matches the two
-  # colored dots used in the VSCode status bar and SwiftBar/xbar plugin.
-  $graphics.FillEllipse($sBrush, 2, 8, 13, 13)
-  $graphics.DrawEllipse($borderPen, 2, 8, 13, 13)
-  $graphics.FillEllipse($wBrush, 17, 8, 13, 13)
-  $graphics.DrawEllipse($borderPen, 17, 8, 13, 13)
+  # Top band = 5h session, bottom band = 7d weekly - same pairing as the two
+  # colored dots in the VSCode status bar and SwiftBar/xbar plugin, but with
+  # the rounded percentage printed directly on the icon (no hover needed).
+  $sRect = New-Object System.Drawing.RectangleF 0, 0, 32, 15
+  $wRect = New-Object System.Drawing.RectangleF 0, 17, 32, 15
+  $graphics.FillRectangle($sBrush, $sRect)
+  $graphics.FillRectangle($wBrush, $wRect)
+
+  $sText = if ($null -ne $SessionPct) { "$([math]::Round($SessionPct))" } else { "?" }
+  $wText = if ($null -ne $WeeklyPct) { "$([math]::Round($WeeklyPct))" } else { "?" }
+  $graphics.DrawString($sText, $font, [System.Drawing.Brushes]::White, $sRect, $format)
+  $graphics.DrawString($wText, $font, [System.Drawing.Brushes]::White, $wRect, $format)
 
   $hIcon = $bitmap.GetHicon()
   $icon = [System.Drawing.Icon]::FromHandle($hIcon)
 
   $sBrush.Dispose()
   $wBrush.Dispose()
-  $borderPen.Dispose()
+  $font.Dispose()
   $graphics.Dispose()
 
   return $icon

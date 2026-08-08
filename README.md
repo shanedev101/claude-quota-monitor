@@ -50,12 +50,14 @@ Refreshes every 30s. Logs: `~/.claude/quota-monitor-menubar.log`.
 
 ## Windows Tray
 
-A standalone PowerShell script - no Node.js, no third-party app, nothing to install beyond what Windows already ships with. It reads Claude Code credentials and calls the Anthropic API **directly**, draws its own colored tray icon (left dot = 5h, right dot = 7d), and auto-starts on login.
+A standalone PowerShell script - no Node.js, no third-party app, nothing to install beyond what Windows already ships with. It reads Claude Code credentials and calls the Anthropic API **directly**, draws its own colored tray icon (top band = 5h %, bottom band = 7d %, colored by status), and auto-starts on login.
 
 1. In VS Code, run **`Claude Quota Monitor: Install Standalone Windows Tray Icon`**
 2. The tray icon appears immediately and stays running independently of VS Code
 
-Right-click the icon for **Refresh Now** / **Exit**. Left-click also refreshes. Hover for the exact percentages. Refreshes every 30s. Logs: `%USERPROFILE%\.claude\quota-monitor-tray.log`.
+> Windows may tuck new tray icons into the hidden-icons overflow (the `^` arrow next to the clock) instead of showing them on the taskbar - check there first, then drag the icon out to keep it always visible.
+
+Right-click the icon for **Refresh Now** / **Exit**. Left-click also refreshes. Hover for the full tooltip. Refreshes every 30s. Logs: `%USERPROFILE%\.claude\quota-monitor-tray.log`.
 
 > Built and logic-tested (API calls, JSON cache, token-expiry checks) on PowerShell 7, but the tray icon UI itself hasn't been verified on a real Windows machine yet - please report any issues.
 

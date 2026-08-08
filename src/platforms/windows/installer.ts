@@ -10,7 +10,7 @@
  * independently of VSCode.
  */
 
-import { spawn, execFileSync } from 'child_process';
+import { execFileSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -86,14 +86,19 @@ function stopExistingTray(scriptPath: string): void {
   }
 }
 
-/** Launch the tray script right away (detached, hidden window), without waiting for the next login. */
+/**
+ * Launch the tray script right away (detached, hidden window), without waiting for the next login.
+ *
+ * Spawning the tray process directly via `child_process.spawn` with `detached: true` is not
+ * reliable on Windows - VSCode's extension host process can be inside a Job Object that tears
+ * down its descendants when a process exits, which silently kills a directly-spawned child the
+ * moment `launchNow` returns. Routing the launch through `Start-Process` (a separate PowerShell
+ * process using Win32 CreateProcess under the hood) breaks that parent/child relationship so the
+ * tray survives independently, the same way the Startup-folder shortcut does on login.
+ */
 function launchNow(scriptPath: string): void {
-  const child = spawn(
-    'powershell.exe',
-    ['-WindowStyle', 'Hidden', '-ExecutionPolicy', 'Bypass', '-File', scriptPath],
-    { detached: true, stdio: 'ignore', windowsHide: true }
-  );
-  child.unref();
+  const psCommand = `Start-Process powershell.exe -ArgumentList '-WindowStyle Hidden -ExecutionPolicy Bypass -File "${scriptPath}"' -WindowStyle Hidden`;
+  execFileSync('powershell.exe', ['-NoProfile', '-Command', psCommand], { stdio: 'ignore' });
 }
 
 /**
