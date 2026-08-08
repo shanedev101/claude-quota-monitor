@@ -16,9 +16,9 @@
  */
 
 import * as vscode from 'vscode';
-import { UsageInfo } from '../models/usage.js';
-import { QuotaMonitorConfig } from '../utils/config.js';
-import { formatTokens, formatTime, renderProgressBar } from '../utils/progress.js';
+import { UsageInfo } from '../core/models/usage.js';
+import { QuotaMonitorConfig } from '../core/models/config.js';
+import { formatTokens, formatTime, renderProgressBar } from '../core/utils/formatting.js';
 
 type TreeItemType = 'header' | 'stat' | 'model' | 'separator' | 'action';
 

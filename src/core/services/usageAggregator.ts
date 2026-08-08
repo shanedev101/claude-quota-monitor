@@ -1,20 +1,34 @@
 /**
- * Claude Service - Main data retrieval and aggregation layer.
+ * Usage aggregator - main data retrieval and aggregation layer.
  *
  * Author: shanedev101
  *
  * Scans the local Claude Code session logs directory (`~/.claude/projects/`)
  * and aggregates token usage statistics using rolling 5-hour and 7-day windows.
+ *
+ * Part of `core/` - has no `vscode` import (directly or transitively), so
+ * every platform CLI under `platforms/` can reuse this exact aggregation
+ * logic outside the VSCode extension host, where the `vscode` module doesn't
+ * exist. Callers must inject an API client (see `UsageApiClientLike`) - the
+ * VSCode extension passes its `ClaudeApiClient` singleton (constructed in
+ * `vscode/extension.ts`, which does import `vscode`), and each platform CLI
+ * passes its own `UsageApiCore` instance.
  */
 
 import * as os from 'os';
 import * as fs from 'fs';
 import * as path from 'path';
-import { UsageInfo, ModelTokenUsage } from '../models/usage.js';
-import { parseSessionLog, findSessionLogs, filterRecentLogs, ParsedUsage } from './parser.js';
-import { ClaudeApiClient } from './claudeApiClient.js';
+import { UsageInfo, ModelTokenUsage, ClaudeApiUsageResponse } from '../models/usage.js';
+import { parseSessionLog, findSessionLogs, filterRecentLogs, ParsedUsage } from './logParser.js';
 
-export const apiClient = new ClaudeApiClient();
+/**
+ * Minimal shape `fetchUsage` needs from an API client. Both `ClaudeApiClient`
+ * (VSCode-facing) and `UsageApiCore` (standalone, no `vscode` dep) satisfy this.
+ */
+export interface UsageApiClientLike {
+  fetchUsageLimits(): Promise<ClaudeApiUsageResponse | null>;
+  isLastFetchOk(): boolean;
+}
 
 /** Get the Claude config directory path. */
 function getClaudeDir(): string {
@@ -74,7 +88,7 @@ function modelsToArray(map: Map<string, ModelTokenUsage>): ModelTokenUsage[] {
  * This scans all JSONL files in ~/.claude/projects/ and aggregates
  * token usage for the current day and current week.
  */
-export async function fetchUsage(): Promise<UsageInfo> {
+export async function fetchUsage(client: UsageApiClientLike): Promise<UsageInfo> {
   const claudeDir = getClaudeDir();
   const start5h = getStartOf5HoursAgo();
   const start7d = getStartOf7DaysAgo();
@@ -121,8 +135,8 @@ export async function fetchUsage(): Promise<UsageInfo> {
 
   // Try to fetch from the official OAuth usage API
   const nowMs = Date.now();
-  const apiLimits = await apiClient.fetchUsageLimits();
-  const apiOk = apiClient.isLastFetchOk();
+  const apiLimits = await client.fetchUsageLimits();
+  const apiOk = client.isLastFetchOk();
 
   let sessionPercent: number | null = null;
   let weeklyPercent: number | null = null;

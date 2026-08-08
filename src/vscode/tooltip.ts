@@ -8,9 +8,14 @@
  */
 
 import * as vscode from 'vscode';
-import { UsageInfo } from '../models/usage.js';
-import { QuotaMonitorConfig } from '../utils/config.js';
-import { renderCompactBar, formatTokens, formatTime, formatInterval } from '../utils/progress.js';
+import { UsageInfo } from '../core/models/usage.js';
+import { QuotaMonitorConfig } from '../core/models/config.js';
+import {
+  renderCompactBar,
+  formatTokens,
+  formatTime,
+  formatInterval,
+} from '../core/utils/formatting.js';
 
 /**
  * Build the hover tooltip content as a MarkdownString.

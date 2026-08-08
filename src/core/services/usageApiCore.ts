@@ -1,21 +1,25 @@
 /**
- * Claude API Client for Quota Monitoring.
+ * Claude usage API core - pure Node, no VSCode dependency.
  *
  * Credits & Thanks:
- * Adapted from jack21/ClaudeCodeUsage (GitHub) and GrowthJack's VS Code extension.
- * Thank you to the upstream authors for this OAuth API approach.
+ * Adapted from ClaudeCodeUsage (https://github.com/ClaudeCodeUsage/ClaudeCodeUsage)
+ * by GrowthJack. Thank you for this OAuth API approach.
  *
  * Author: shanedev101
  *
  * Bypasses local guesswork by querying Anthropic's official usage endpoint
- * using the OAuth token stored by Claude Code.
+ * using the OAuth token stored by Claude Code. Contains no `vscode` imports so
+ * it can run both inside the VSCode extension host (wrapped by
+ * `vscode/apiClient.ts`) and as a standalone script (see
+ * `platforms/macos/menuBarCli.ts`), which runs independently of VSCode - e.g.
+ * when VSCode itself is running inside a devcontainer and can't reach the
+ * host's macOS menu bar.
  */
 
 import { execFileSync, spawn } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import * as vscode from 'vscode';
 import { ClaudeApiUsageResponse, ClaudeCredentials } from '../models/usage.js';
 import { ANTHROPIC_API_URLS } from '../utils/constants.js';
 
@@ -24,7 +28,24 @@ interface HttpResponse {
   body: string;
 }
 
-export class ClaudeApiClient {
+interface DiskCache {
+  cachedUsage: ClaudeApiUsageResponse | null;
+  rateLimitedUntil: number;
+}
+
+export interface UsageApiCoreOptions {
+  /** Receives already-redacted log lines. Defaults to a no-op. */
+  log?: (line: string) => void;
+  /**
+   * Path to persist `cachedUsage`/`rateLimitedUntil` across process restarts.
+   * The VSCode extension keeps this in memory only (long-running process), but
+   * the standalone CLI is invoked fresh on every SwiftBar/xbar refresh tick, so
+   * it needs this to avoid losing rate-limit cooldowns and cached data between runs.
+   */
+  cacheFilePath?: string;
+}
+
+export class UsageApiCore {
   private readonly credentialsPath: string;
   private credentials: ClaudeCredentials | null = null;
   private credentialsSource: 'file' | 'keychain' | null = null;
@@ -32,26 +53,53 @@ export class ClaudeApiClient {
   private preferCurl: boolean = false;
   private cachedUsage: ClaudeApiUsageResponse | null = null;
   private lastFetchOk: boolean = true;
-  private readonly outputChannel: vscode.OutputChannel;
+  private readonly onLog: (line: string) => void;
+  private readonly cacheFilePath?: string;
 
-  constructor() {
+  constructor(opts: UsageApiCoreOptions = {}) {
     this.credentialsPath = path.join(os.homedir(), '.claude', '.credentials.json');
-    this.outputChannel = vscode.window.createOutputChannel('Claude Quota Monitor');
+    this.onLog = opts.log ?? (() => {});
+    this.cacheFilePath = opts.cacheFilePath;
+    this.loadDiskCache();
   }
 
   private log(line: string): void {
-    const ts = new Date().toLocaleTimeString(undefined, { hour12: false });
     // Redact sensitive keys
     const redactedLine = line
       .replace(/(Bearer\s+)[^\s'"]+/g, '$1[REDACTED]')
       .replace(/("refresh_token"\s*:\s*")[^"]+(")/g, '$1[REDACTED]$2')
       .replace(/("access_token"\s*:\s*")[^"]+(")/g, '$1[REDACTED]$2');
-    this.outputChannel.appendLine(`[${ts}] ${redactedLine}`);
-    console.log(`[Claude Quota Monitor] ${redactedLine}`);
+    this.onLog(redactedLine);
   }
 
-  public showLogs(): void {
-    this.outputChannel.show();
+  private loadDiskCache(): void {
+    if (!this.cacheFilePath) {
+      return;
+    }
+    try {
+      const raw = fs.readFileSync(this.cacheFilePath, 'utf-8');
+      const parsed = JSON.parse(raw) as DiskCache;
+      this.cachedUsage = parsed.cachedUsage ?? null;
+      this.rateLimitedUntil = parsed.rateLimitedUntil ?? 0;
+    } catch {
+      // No cache yet, or unreadable - start fresh.
+    }
+  }
+
+  private saveDiskCache(): void {
+    if (!this.cacheFilePath) {
+      return;
+    }
+    try {
+      fs.mkdirSync(path.dirname(this.cacheFilePath), { recursive: true });
+      const data: DiskCache = {
+        cachedUsage: this.cachedUsage,
+        rateLimitedUntil: this.rateLimitedUntil,
+      };
+      fs.writeFileSync(this.cacheFilePath, JSON.stringify(data), 'utf-8');
+    } catch (e) {
+      this.log(`cache: failed to persist to disk: ${(e as Error).message}`);
+    }
   }
 
   /** Whether the most recent usage API call succeeded (200). False on 429/other errors. */
@@ -319,6 +367,7 @@ export class ClaudeApiClient {
         this.rateLimitedUntil = Date.now() + 3 * 60 * 1000;
         this.log('429: Rate limited by Anthropic API, initiating 3m cooldown');
         this.lastFetchOk = false;
+        this.saveDiskCache();
         return this.cachedUsage;
       }
 
@@ -330,6 +379,7 @@ export class ClaudeApiClient {
         } catch (e) {
           this.log(`401 retry: OAuth refresh failed: ${(e as Error).message}`);
           this.lastFetchOk = false;
+          this.saveDiskCache();
           return this.cachedUsage;
         }
       }
@@ -339,6 +389,7 @@ export class ClaudeApiClient {
           `usage: non-200 status (${response.status}); response: ${response.body.slice(0, 200)}`
         );
         this.lastFetchOk = false;
+        this.saveDiskCache();
         return this.cachedUsage;
       }
 
@@ -348,10 +399,12 @@ export class ClaudeApiClient {
       this.log(
         `usage: success! 5h=${data.five_hour?.utilization ?? 'n/a'}%, 7d=${data.seven_day?.utilization ?? 'n/a'}%`
       );
+      this.saveDiskCache();
       return data;
     } catch (e) {
       this.log(`usage: error fetching limits: ${(e as Error).message}`);
       this.lastFetchOk = false;
+      this.saveDiskCache();
       return this.cachedUsage;
     }
   }

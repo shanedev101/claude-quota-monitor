@@ -11,9 +11,12 @@
  *   🤖 32% | 18%       (percentage mode, when planTokenLimit is set)
  */
 
+import * as fs from 'fs';
+import * as path from 'path';
 import * as vscode from 'vscode';
-import { fetchUsage, apiClient } from './services/claudeService.js';
-import { getConfig } from './utils/config.js';
+import { fetchUsage } from '../core/services/usageAggregator.js';
+import { ClaudeApiClient } from './apiClient.js';
+import { getConfig } from './config.js';
 import {
   createStatusBarItem,
   updateStatusBar,
@@ -21,7 +24,11 @@ import {
   showLoading,
   showError,
   disposeStatusBar,
-} from './ui/statusBar.js';
+} from './statusBar.js';
+import { installPluginScript } from '../platforms/macos/installer.js';
+import { installTrayScript } from '../platforms/windows/installer.js';
+
+const apiClient = new ClaudeApiClient();
 
 let refreshTimer: NodeJS.Timeout | undefined;
 let countdownTimer: NodeJS.Timeout | undefined;
@@ -41,7 +48,7 @@ async function refreshUsage(): Promise<void> {
   try {
     showLoading();
     const config = getConfig();
-    const usage = await fetchUsage();
+    const usage = await fetchUsage(apiClient);
     updateStatusBar(usage, config);
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
@@ -127,7 +134,7 @@ function stopCountdownTimer(): void {
  */
 async function showDetails(): Promise<void> {
   try {
-    const usage = await fetchUsage();
+    const usage = await fetchUsage(apiClient);
 
     let message: string;
     const sPct = usage.sessionPercent !== null ? `${usage.sessionPercent}%` : '?%';
@@ -157,6 +164,88 @@ async function showDetails(): Promise<void> {
 }
 
 /**
+ * Prompt for (or reuse) a SwiftBar/xbar plugin folder and install the
+ * standalone menu bar CLI into it. The installed script fetches usage
+ * directly from Anthropic's API on its own - it does not depend on this
+ * extension or VSCode running at all afterwards.
+ */
+async function installMacMenuBarPlugin(context: vscode.ExtensionContext): Promise<void> {
+  if (process.platform !== 'darwin') {
+    vscode.window.showWarningMessage(
+      'Claude Quota Monitor: the macOS menu bar plugin is only available on macOS.'
+    );
+    return;
+  }
+
+  const config = getConfig();
+  let pluginFolder = config.macMenuBarPluginFolder;
+  if (!pluginFolder || !fs.existsSync(pluginFolder)) {
+    const picked = await vscode.window.showOpenDialog({
+      canSelectFiles: false,
+      canSelectFolders: true,
+      canSelectMany: false,
+      openLabel: 'Select SwiftBar/xbar Plugin Folder',
+      title: 'Select your SwiftBar or xbar plugin folder',
+    });
+    if (!picked || picked.length === 0) {
+      return;
+    }
+    pluginFolder = picked[0].fsPath;
+  }
+
+  const compiledCliPath = path.join(
+    context.extensionPath,
+    'out',
+    'platforms',
+    'macos',
+    'menuBarCli.bundle.js'
+  );
+
+  try {
+    const scriptPath = installPluginScript(pluginFolder, compiledCliPath);
+
+    const vsConfig = vscode.workspace.getConfiguration('claudeQuotaMonitor');
+    await vsConfig.update(
+      'macMenuBar.pluginFolder',
+      pluginFolder,
+      vscode.ConfigurationTarget.Global
+    );
+
+    vscode.window.showInformationMessage(
+      `Claude Quota Monitor: standalone plugin installed at ${scriptPath}. It reads Claude Code credentials and calls the Anthropic API directly, independent of VSCode. If you don't have SwiftBar or xbar yet, install one (e.g. "brew install --cask swiftbar") and point it at this plugin folder.`
+    );
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    vscode.window.showErrorMessage(`Claude Quota Monitor: failed to install plugin: ${msg}`);
+  }
+}
+
+/**
+ * Install and auto-start the Windows tray script. It reads Claude Code
+ * credentials and calls the Anthropic API directly (PowerShell + .NET only,
+ * no Node.js dependency) - it keeps running independently of VSCode once
+ * launched, and auto-starts again on every login.
+ */
+async function installWindowsTrayPlugin(): Promise<void> {
+  if (process.platform !== 'win32') {
+    vscode.window.showWarningMessage(
+      'Claude Quota Monitor: the Windows tray plugin is only available on Windows.'
+    );
+    return;
+  }
+
+  try {
+    const scriptPath = installTrayScript();
+    vscode.window.showInformationMessage(
+      `Claude Quota Monitor: tray icon installed and started (${scriptPath}). It will auto-start on login. Right-click the tray icon to refresh or exit it.`
+    );
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    vscode.window.showErrorMessage(`Claude Quota Monitor: failed to install tray icon: ${msg}`);
+  }
+}
+
+/**
  * Extension activation.
  */
 export function activate(context: vscode.ExtensionContext): void {
@@ -172,7 +261,14 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand('claudeQuotaMonitor.showDetails', showDetails),
     vscode.commands.registerCommand('claudeQuotaMonitor.showOutputChannel', () => {
       apiClient.showLogs();
-    })
+    }),
+    vscode.commands.registerCommand('claudeQuotaMonitor.installMacMenuBarPlugin', () =>
+      installMacMenuBarPlugin(context)
+    ),
+    vscode.commands.registerCommand(
+      'claudeQuotaMonitor.installWindowsTrayPlugin',
+      installWindowsTrayPlugin
+    )
   );
 
   // Listen for config changes to restart the timer

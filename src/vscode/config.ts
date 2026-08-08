@@ -1,20 +1,16 @@
 /**
- * Configuration utilities for Claude Quota Monitor.
+ * Configuration reader for Claude Quota Monitor.
  *
  * Author: shanedev101
  *
- * Reads extension properties from VS Code configuration and exposes
- * static token/model pricing rules.
+ * Reads extension settings from VSCode's configuration API. See
+ * `core/models/config.ts` for the platform-agnostic `QuotaMonitorConfig` shape.
  */
 
 import * as vscode from 'vscode';
+import { QuotaMonitorConfig } from '../core/models/config.js';
 
-export interface QuotaMonitorConfig {
-  refreshInterval: number;
-  showIcon: boolean;
-  showColor: boolean;
-  showCountdown: boolean;
-}
+export { QuotaMonitorConfig };
 
 /** Read all Claude Quota Monitor configuration from VSCode settings. */
 export function getConfig(): QuotaMonitorConfig {
@@ -24,5 +20,6 @@ export function getConfig(): QuotaMonitorConfig {
     showIcon: config.get<boolean>('showIcon', true),
     showColor: config.get<boolean>('showColor', true),
     showCountdown: config.get<boolean>('showCountdown', true),
+    macMenuBarPluginFolder: config.get<string>('macMenuBar.pluginFolder', ''),
   };
 }

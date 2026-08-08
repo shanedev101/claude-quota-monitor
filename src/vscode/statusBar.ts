@@ -8,8 +8,9 @@
  */
 
 import * as vscode from 'vscode';
-import { UsageInfo } from '../models/usage.js';
-import { QuotaMonitorConfig } from '../utils/config.js';
+import { UsageInfo } from '../core/models/usage.js';
+import { QuotaMonitorConfig } from '../core/models/config.js';
+import { buildStatusLine } from '../core/format/statusLine.js';
 import { buildTooltip } from './tooltip.js';
 
 let statusBarItem: vscode.StatusBarItem | null = null;
@@ -30,33 +31,6 @@ export function createStatusBarItem(): vscode.StatusBarItem[] {
   statusBarItem.show();
 
   return [statusBarItem];
-}
-
-/** Format seconds remaining until the next auto-refresh as mm:ss. */
-function formatCountdown(seconds: number): string {
-  const clamped = Math.max(0, seconds);
-  const m = Math.floor(clamped / 60);
-  const s = clamped % 60;
-  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-}
-
-/**
- * Helper to determine emoji icon based on percentage.
- */
-function getStatusIcon(percent: number | null, showColor: boolean): string {
-  if (!showColor) {
-    return '';
-  }
-  if (percent === null) {
-    return '⚪️';
-  }
-  if (percent < 50) {
-    return '🟢';
-  }
-  if (percent < 85) {
-    return '🟠';
-  }
-  return '🔴';
 }
 
 /**
@@ -87,24 +61,7 @@ function render(): void {
   const usage = lastUsage;
   const config = lastConfig;
 
-  // Icon before the model name reflects API call health: the robot icon on
-  // success (200), a yellow dot when the last call failed (429/other error).
-  const icon = config.showIcon ? `${usage.apiOk ? '🤖' : '🟡'} ` : '';
-  const countdown =
-    config.showCountdown && countdownSec !== null ? `${formatCountdown(countdownSec)} ` : '';
-  const modelName = usage.activeModel || 'Claude';
-
-  const sPct = usage.sessionPercent !== null ? `${usage.sessionPercent}%` : '?%';
-  const wPct = usage.weeklyPercent !== null ? `${usage.weeklyPercent}%` : '?%';
-
-  const sIcon = getStatusIcon(usage.sessionPercent, config.showColor);
-  const wIcon = getStatusIcon(usage.weeklyPercent, config.showColor);
-
-  // Format: 🤖 00:45 Sonnet - 🟢 Session: 30% | 🟠 Weekly: 80%
-  const sPart = sIcon ? `${sIcon} Session: ${sPct}` : `Session: ${sPct}`;
-  const wPart = wIcon ? `${wIcon} Weekly: ${wPct}` : `Weekly: ${wPct}`;
-
-  statusBarItem.text = `${icon}${countdown}${modelName} - ${sPart} | ${wPart}`;
+  statusBarItem.text = buildStatusLine(usage, config, countdownSec);
   statusBarItem.tooltip = buildTooltip(usage, config);
 
   statusBarItem.backgroundColor = undefined;
